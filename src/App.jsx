@@ -407,26 +407,37 @@ function ParticleField({ active, count, isMobile }) {
     const target = shapes[activeRef.current] || shapes[0];
     const attr = points.current.geometry.attributes.position;
 
+    const lerpSpeed = isMobile ? 0.075 : 0.035;
     for (let i = 0; i < attr.array.length; i += 1) {
-      attr.array[i] += (target[i] - attr.array[i]) * 0.035;
+      attr.array[i] += (target[i] - attr.array[i]) * lerpSpeed;
     }
 
     attr.needsUpdate = true;
-    points.current.rotation.y += isMobile ? 0.0014 : 0.002;
-    points.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.2) * 0.12;
+    points.current.rotation.y += isMobile ? 0.008 : 0.002;
+    points.current.rotation.x = isMobile
+      ? 0.22 + Math.sin(state.clock.elapsedTime * 0.45) * 0.14
+      : Math.sin(state.clock.elapsedTime * 0.2) * 0.12;
   });
 
+  // On mobile landscape stage, scale down slightly so ALL 3D silhouettes float
+  // cleanly between the top badge and bottom tab pills with zero edge touch.
+  const shapeScale = isMobile
+    ? (active === 2 ? 0.74 : active === 1 ? 0.76 : 0.84)
+    : 1;
+
   return (
-    <points ref={points}>
+    <points ref={points} scale={shapeScale} position={[0, isMobile ? 0.28 : 0, 0]}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
       </bufferGeometry>
       <pointsMaterial
         color={accent}
-        size={isMobile ? 0.038 : 0.026}
+        size={isMobile ? 0.068 : 0.026}
         transparent
-        opacity={isMobile ? 0.65 : 0.82}
+        opacity={isMobile ? 0.96 : 0.82}
         blending={THREE.AdditiveBlending}
+        depthWrite={false}
+        sizeAttenuation
       />
     </points>
   );
@@ -453,17 +464,28 @@ function ImpactMetricsSection() {
   );
 }
 
+const shapeNames = ['Sphere · Automation', 'Cylinder · Systems', 'Wave · Production'];
+
 function ApartSection() {
   const [active, setActive] = useState(0);
   const [inView, setInView] = useState(false);
+  const [isMobileView, setIsMobileView] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 768 : false));
   const rootRef = useRef(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = (e) => setIsMobileView(e.matches);
+    setIsMobileView(mq.matches);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   // Sample device tier once on mount so the WebGL canvas is never torn down during scroll/resize
   const perf = useMemo(() => {
     if (typeof window === 'undefined') return { count: 5200, dpr: [1, 1.6], isMobile: false };
     const w = window.innerWidth;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (w < 768) return { count: reduced ? 1400 : 2000, dpr: [1, 1.2], isMobile: true };
+    if (w < 768) return { count: reduced ? 1600 : 2600, dpr: [1, 1.5], isMobile: true };
     if (w < 1024) return { count: reduced ? 2000 : 3200, dpr: [1, 1.4], isMobile: false };
     return { count: reduced ? 2800 : 5200, dpr: [1, 1.6], isMobile: false };
   }, []);
@@ -487,8 +509,8 @@ function ApartSection() {
     const triggers = differentiators.map((_, index) =>
       ScrollTrigger.create({
         trigger: `.apart-panel-${index}`,
-        start: 'top center',
-        end: 'bottom center',
+        start: 'top 58%',
+        end: 'bottom 42%',
         onEnter: () => setActive(index),
         onEnterBack: () => setActive(index),
       }),
@@ -532,20 +554,44 @@ function ApartSection() {
         <span>What</span> Sets Me Apart
       </h2>
       <div className="apart-wrap">
-        <div className="apart-canvas" data-cursor="Interactive" aria-hidden="true">
+        <div className="apart-canvas" data-cursor="Interactive">
+          <div className="apart-stage-meta" aria-hidden="true">
+            <span className="apart-stage-dot" />
+            <span>{shapeNames[active] || shapeNames[0]}</span>
+          </div>
           <Canvas
             frameloop={inView ? 'always' : 'demand'}
-            camera={{ position: [0, 0, 9], fov: 42 }}
+            camera={{ position: [0, 0, perf.isMobile ? 9.6 : 9], fov: perf.isMobile ? 40 : 42 }}
             dpr={perf.dpr}
-            gl={{ antialias: !perf.isMobile, powerPreference: 'high-performance' }}
+            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
           >
             <ambientLight intensity={0.8} />
             <ParticleField active={active} count={perf.count} isMobile={perf.isMobile} />
           </Canvas>
+          {isMobileView && (
+            <div className="apart-shape-tabs" role="tablist" aria-label="Particle shape selector">
+              {['01 Automation', '02 Platform', '03 Ownership'].map((label, idx) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="tab"
+                  aria-selected={active === idx}
+                  className={active === idx ? 'is-active' : undefined}
+                  onClick={() => setActive(idx)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="apart-copy">
           {differentiators.map((item, index) => (
-            <article key={item.titleB} className={`apart-panel apart-panel-${index}`}>
+            <article
+              key={item.titleB}
+              className={`apart-panel apart-panel-${index}${active === index ? ' is-active' : ''}`}
+              onClick={isMobileView ? () => setActive(index) : undefined}
+            >
               <p>{item.label}</p>
               <h3>{item.titleA}</h3>
               <h3>{item.titleB}</h3>
@@ -607,6 +653,8 @@ function WorkSection() {
 }
 
 function ManifestoSection() {
+  const [activeTile, setActiveTile] = useState(null);
+
   return (
     <section className="manifesto-section">
       <h2 className="section-heading">
@@ -614,9 +662,14 @@ function ManifestoSection() {
       </h2>
       <div className="manifesto-slider">
         {manifesto.map((slide, index) => (
-          <article key={slide.number} className="manifesto-slide" data-cursor="Scroll">
+          <article
+            key={slide.number}
+            className={`manifesto-slide${activeTile === index ? ' is-focused' : ''}`}
+            data-cursor="Scroll"
+            onClick={() => setActiveTile((prev) => (prev === index ? null : index))}
+          >
             <div className="manifesto-image" style={{ '--index': index }}>
-              <img src={slide.img} alt={slide.title} />
+              <img src={slide.img} alt={slide.title} loading="lazy" />
               <span>{slide.number}</span>
             </div>
             <div className="manifesto-copy">
@@ -746,12 +799,12 @@ function ProjectsSection() {
               <span>Project #{idx + 1}</span>
             </div>
             <h3>{proj.title}</h3>
-            
+
             <div className="project-impact-box">
               <span className="impact-label">IMPACT</span>
               <p className="impact-value">{proj.impact}</p>
             </div>
-            
+
             <div className="project-tech">
               {proj.tech.map((t) => (
                 <span key={t} className="tech-tag">{t}</span>
@@ -994,7 +1047,7 @@ export default function App() {
         }
       });
 
-      // Tablet & Mobile (< 1024px): clean vertical flow, subtle reveals, no horizontal pin or width:0 trap
+      // Tablet & Mobile (< 1024px): clean compact grids, collage & staggered scroll animations
       media.add('(max-width: 1023px)', () => {
         if (heroWrapper && document.documentElement.classList.contains('hero-ready')) {
           heroWrapper.style.height = 'auto';
@@ -1003,23 +1056,79 @@ export default function App() {
 
         if (!prefersReduced) {
           gsap.from('.reality-section', {
-            scale: 0.9,
-            opacity: 0.5,
+            scale: 0.92,
+            opacity: 0.55,
             scrollTrigger: {
               trigger: '.reality-section',
-              start: 'top 85%',
-              end: 'top 40%',
-              scrub: 1,
+              start: 'top 90%',
+              end: 'top 45%',
+              scrub: 0.9,
             },
           });
 
-          gsap.utils.toArray('.manifesto-slide').forEach((slide) => {
+          // Manifesto 2x2 collage assemble animation (tiles glide inward from slight angles)
+          gsap.utils.toArray('.manifesto-slide').forEach((slide, idx) => {
+            const fromLeft = idx % 2 === 0;
+            const fromTop = idx < 2;
             gsap.from(slide, {
-              y: 28,
+              x: fromLeft ? -22 : 22,
+              y: fromTop ? 20 : 32,
+              rotateZ: fromLeft ? -3 : 3,
+              scale: 0.9,
               opacity: 0,
-              duration: 0.7,
+              duration: 0.65,
+              delay: idx * 0.06,
+              ease: 'back.out(1.3)',
+              scrollTrigger: {
+                trigger: '.manifesto-slider',
+                start: 'top 86%',
+                once: true,
+              },
+            });
+          });
+
+          // Technical Skills 2-col grid staggered pop-in
+          gsap.from('.skill-group-card', {
+            y: 22,
+            scale: 0.93,
+            opacity: 0,
+            duration: 0.52,
+            stagger: { amount: 0.36, from: 'start' },
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: '.skills-grid',
+              start: 'top 86%',
+              once: true,
+            },
+          });
+
+          // Featured Projects staggered rise
+          gsap.from('.project-card', {
+            y: 24,
+            scale: 0.95,
+            opacity: 0,
+            duration: 0.58,
+            stagger: 0.09,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: '.projects-grid',
+              start: 'top 86%',
+              once: true,
+            },
+          });
+
+          // Differentiator compact panels subtle entrance
+          gsap.utils.toArray('.apart-panel').forEach((panel) => {
+            gsap.from(panel, {
+              y: 18,
+              opacity: 0.25,
+              duration: 0.5,
               ease: 'power2.out',
-              scrollTrigger: { trigger: slide, start: 'top 88%', once: true },
+              scrollTrigger: {
+                trigger: panel,
+                start: 'top 88%',
+                once: true,
+              },
             });
           });
         }
