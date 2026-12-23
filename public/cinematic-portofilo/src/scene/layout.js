@@ -65,23 +65,28 @@ export function computeLayout(w, h) {
     feet = h * 0.885;
   }
 
+  const hdrClear = Math.max(76, Math.min(96, h * 0.11));
+  const rawWelcomeY = portrait ? (feet - heroH) - h * 0.065 : h * 0.175;
+  const welcomeY = Math.max(hdrClear, rawWelcomeY);
+  const maxDpr = narrow ? 1.5 : 2;
+
   return {
     w,
     h,
-    dpr: Math.min(window.devicePixelRatio || 1, 2),
+    dpr: Math.min(window.devicePixelRatio || 1, maxDpr),
     portrait,
     narrow,
     word,
     hero: { h: heroH, cx, feet },
     // clear of the header band and clear of his head; it renders in front of
     // the typography, so it stays readable wherever it lands
-    welcomeY: portrait ? (feet - heroH) - h * 0.075 : h * 0.175,
+    welcomeY,
     legend: portrait
-      ? { x: w * 0.955, y: capTop - h * 0.052, h: 20, alignRight: true }
+      ? { x: w * 0.955, y: Math.max(hdrClear + 22, capTop - h * 0.048), h: 20, alignRight: true }
       : { x: w * REF.legend.x, y: h * REF.legend.y,
           h: Math.max(18, h * REF.legend.h) },
     artist: portrait
-      ? { x: w * 0.045, y: baseline + h * 0.055, h: 19 }
+      ? { x: w * 0.045, y: Math.min(h - 48, baseline + h * 0.048), h: 19 }
       : { x: w * REF.artist.x, y: h * REF.artist.y,
           h: Math.max(16, h * REF.artist.h) },
     ember: { x: 0.5, y: vCentre / h },

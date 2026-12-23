@@ -84,14 +84,20 @@ export async function initUniverse() {
   film.addEventListener('error', () => section.classList.add('is-fallback'),
     { once: true });
 
-  // warm the film once the page is otherwise idle, so scrolling into the
-  // section never waits on a 3 MB fetch
-  window.addEventListener('load', () => {
-    if (!state.entered && film.preload !== 'auto') {
-      film.preload = 'auto';
-      film.load();
-    }
-  }, { once: true });
+  // Warm the film as the visitor approaches the section, respecting Data Saver on mobile
+  const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+  if (!saveData && 'IntersectionObserver' in window) {
+    const preloader = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        if (film.preload !== 'auto') {
+          film.preload = 'auto';
+          film.load();
+        }
+        preloader.disconnect();
+      }
+    }, { rootMargin: '600px 0px' });
+    preloader.observe(section);
+  }
 
   return { film, section };
 }

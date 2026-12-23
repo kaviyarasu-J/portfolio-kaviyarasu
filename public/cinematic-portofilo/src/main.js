@@ -90,7 +90,10 @@ async function main() {
   window.addEventListener('resize', debounce(layout, 140));
   window.addEventListener('orientationchange', () => setTimeout(layout, 220));
 
-  await app.clips.hero.whenReady();
+  await Promise.race([
+    app.clips.hero.whenReady(),
+    wait(5000),
+  ]);
   tick();
 
   const held = performance.now() - startedAt;
@@ -163,14 +166,14 @@ function awaitGesture() {
 // --------------------------------------------------------------------------
 
 function layout() {
-  const w = window.innerWidth;
+  const w = document.documentElement.clientWidth || window.innerWidth;
   const h = window.innerHeight;
   const L = computeLayout(w, h);
   app.layout = L;
   app.stage.resize(L);
 
   const capPx = Math.round(L.word.capH * L.dpr);
-  if (!app.word || Math.abs(app.word.capPx - capPx) > 2) {
+  if (!app.word || Math.abs(app.word.capPx - capPx) > 4) {
     const word = buildWord(capPx, app.stage.maxTexture);
     word.capPx = capPx;
     app.word = word;
@@ -259,11 +262,18 @@ function debounce(fn, ms) {
 const burger = document.getElementById('burger');
 const menu = document.getElementById('menu');
 menu?.querySelectorAll('a').forEach((a, i) => a.style.setProperty('--i', i));
+let prevBodyOverflow = '';
 function setMenu(open) {
   burger.setAttribute('aria-expanded', String(open));
   root.classList.toggle('is-menu', open);
-  if (open) menu.hidden = false;
-  else setTimeout(() => { if (!root.classList.contains('is-menu')) menu.hidden = true; }, 500);
+  if (open) {
+    prevBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    menu.hidden = false;
+  } else {
+    document.body.style.overflow = prevBodyOverflow;
+    setTimeout(() => { if (!root.classList.contains('is-menu')) menu.hidden = true; }, 500);
+  }
 }
 burger?.addEventListener('click', () =>
   setMenu(burger.getAttribute('aria-expanded') !== 'true'));

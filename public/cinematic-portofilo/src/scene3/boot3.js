@@ -85,8 +85,9 @@ export async function initChrono() {
 
   // ---- placement ---------------------------------------------------------
   function place() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const L = chrono.resize(window.innerWidth, window.innerHeight, dpr);
+    const w = document.documentElement.clientWidth || window.innerWidth;
+    const dpr = Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2);
+    const L = chrono.resize(w, window.innerHeight, dpr);
     const portrait = L.portrait;
 
     for (let i = 0; i < cards.length; i++) {
@@ -97,8 +98,8 @@ export async function initChrono() {
       // zoom to read in the poster itself). They are scaled up just enough to
       // be legible while keeping the measured progression and spacing, so the
       // composition still reads as the reference.
-      const w = portrait ? c.w : c.w * 1.62;
-      el.style.width = `${w}px`;
+      const cardW = portrait ? c.w : c.w * 1.62;
+      el.style.width = `${cardW}px`;
       el.style.left = `${c.x}px`;
       el.style.top = `${c.y}px`;
       // cards lean with the rail; the tangent at 2021 is steep and at 2026
@@ -110,7 +111,10 @@ export async function initChrono() {
       const n = L.nodes[i];
       labels[i].style.left = `${n[0]}px`;
       labels[i].style.top = `${n[1]}px`;
-      labels[i].style.fontSize = `${Math.max(19, c.w * 0.30)}px`;
+      const tagSize = portrait
+        ? Math.round(Math.max(15, Math.min(24, w * 0.048)))
+        : Math.max(19, c.w * 0.30);
+      labels[i].style.fontSize = `${tagSize}px`;
     }
     section.classList.toggle('is-portrait', portrait);
   }

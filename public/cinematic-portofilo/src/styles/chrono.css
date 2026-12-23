@@ -322,17 +322,61 @@
 
 /* the year numerals become the tap targets */
 .chrono.is-portrait .yr-tag {
-  transform: translate(-50%, -50%) scale(calc(.9 + .18 * var(--near, 0)));
-  padding: 10px 14px;
-  margin: -10px -14px;
+  transform: translate(-50%, -50%) scale(calc(.92 + .16 * var(--near, 0)));
+  min-width: 48px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 6px 10px;
   pointer-events: auto;
   cursor: pointer;
-  opacity: calc(var(--in, 0) * (.42 + .58 * var(--near, 0)));
+  opacity: calc(var(--in, 0) * (.52 + .48 * var(--near, 0)));
+  white-space: nowrap;
 }
-.chrono.is-portrait .chrono__hint { top: auto; bottom: clamp(18px, 4vh, 44px); }
+.chrono.is-portrait .chrono__title {
+  top: calc(var(--hdr-h) + env(safe-area-inset-top) + 12px);
+  font-size: clamp(14px, 4vw, 22px);
+  letter-spacing: .22em;
+}
+.chrono.is-portrait .chrono__rail { display: none; }
+.chrono.is-portrait .chrono__note--bl { display: none; }
+.chrono.is-portrait .chrono__note--br {
+  right: clamp(16px, 4vw, 32px);
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  font-size: 9px;
+  letter-spacing: .2em;
+}
+.chrono.is-portrait .chrono__hint {
+  top: auto;
+  right: auto;
+  left: clamp(16px, 4vw, 32px);
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  text-align: left;
+  font-size: 9px;
+  letter-spacing: .2em;
+}
+.chrono.is-portrait .chrono__hint i { margin-left: 0; }
+
+.chrono.is-portrait .yr__frame {
+  padding: 10px;
+}
+.chrono.is-portrait .yr__body {
+  padding: 12px 6px 6px;
+}
+.chrono.is-portrait .yr__year {
+  font-size: clamp(18px, 4.8vw, 24px);
+}
+.chrono.is-portrait .yr__key {
+  font-size: clamp(10px, 2.8vw, 12px);
+  letter-spacing: .16em;
+}
+.chrono.is-portrait .yr__lines i {
+  font-size: clamp(10px, 2.6vw, 11.5px);
+  letter-spacing: .1em;
+}
 
 @media (max-width: 760px) {
-  .chrono { height: 200svh; }
+  .chrono { height: 190svh; }
   .chrono__rail { display: none; }
   .chrono__note--bl { display: none; }
 }

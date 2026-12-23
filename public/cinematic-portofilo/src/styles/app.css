@@ -83,6 +83,8 @@ html.is-booting .hdr { opacity: 0; }
 
 .stage-wrap {
   position: fixed; inset: 0;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: #000;
   z-index: 1;
@@ -100,15 +102,24 @@ html.is-booting .hdr { opacity: 0; }
 
 .hdr {
   position: fixed; top: 0; left: 0; right: 0;
-  height: var(--hdr-h);
+  height: calc(var(--hdr-h) + env(safe-area-inset-top));
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.6vw, 26px);
-  padding: 0 var(--edge);
+  gap: clamp(10px, 1.5vw, 26px);
+  padding: env(safe-area-inset-top) max(var(--edge), env(safe-area-inset-right)) 0 max(var(--edge), env(safe-area-inset-left));
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.28) 72%, transparent);
   z-index: 999;
   pointer-events: none;
 }
 .hdr > * { pointer-events: auto; }
+
+.hdr a:focus-visible,
+.hdr button:focus-visible,
+.menu a:focus-visible,
+.boot__enter:focus-visible {
+  outline: 2px solid var(--ink-hot);
+  outline-offset: 3px;
+}
 
 .hdr__rule {
   position: absolute; left: 0; right: 0; top: 0;
@@ -274,11 +285,21 @@ html.is-booting .hdr { opacity: 0; }
   50% { opacity: 0.4; transform: scale(0.75); }
 }
 .menu__switch {
-  margin-top: 10px;
-  padding: 8px 16px !important;
+  margin-top: 14px;
+  padding: 11px 22px !important;
   display: inline-block;
   border-radius: 999px;
-  background: rgba(222, 27, 28, 0.25);
+  font-family: var(--ui) !important;
+  font-size: clamp(12px, 3.6vw, 15px) !important;
+  font-weight: 600 !important;
+  letter-spacing: .16em !important;
+  text-transform: uppercase;
+  background-color: rgba(222, 27, 28, 0.25) !important;
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: #fff !important;
+  filter: none !important;
   border: 1px solid var(--ink);
   color: #fff !important;
 }
@@ -325,9 +346,11 @@ html.is-booting .hdr { opacity: 0; }
   left: 50%;
   z-index: 4;
   margin: 0;
+  max-width: calc(100vw - 24px);
   display: flex;
   align-items: center;
-  gap: .55em;
+  justify-content: center;
+  gap: .5em;
   white-space: nowrap;
   font-size: var(--welcome-size, 17px);
   font-weight: 700;
@@ -376,7 +399,7 @@ html.is-booting .hdr { opacity: 0; }
   transform: translateX(-118%);
 }
 .chip--legend {
-  left: var(--legend-x, 88.1%);
+  right: max(12px, 1.5vw);
   top: var(--legend-y, 26.8%);
   transform: translateX(118%);
 }
@@ -453,9 +476,11 @@ html.is-booting .hdr { opacity: 0; }
   display: grid;
   place-content: center;
   gap: 8px;
-  background: rgba(0, 0, 0, .93);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  padding: calc(var(--hdr-h) + env(safe-area-inset-top) + 12px) 20px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: rgba(0, 0, 0, .94);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   opacity: 0;
   visibility: hidden;
   transition: opacity .45s ease, visibility .45s;
@@ -561,31 +586,78 @@ html.is-booting .hdr { opacity: 0; }
    furniture thins out rather than piling up on top of the wordmark.
    ========================================================================== */
 
-@media (max-width: 760px) {
+@media (max-width: 1120px) {
+  .hdr__meta { display: none; }
+}
+
+@media (max-width: 960px) {
+  .hdr__div, .hdr__roles { display: none; }
+  .hdr__nav ul { gap: clamp(12px, 2vw, 24px); }
+}
+
+@media (max-width: 900px) {
   .hdr { gap: 10px; }
   .hdr__div, .hdr__roles, .hdr__meta { display: none; }
   .hdr__nav { display: none; }
+  .hdr__switch {
+    margin-left: auto;
+    padding: 6px 12px;
+    font-size: 10px;
+    letter-spacing: .12em;
+  }
   .hdr__burger {
     display: grid;
-    gap: 5px;
-    margin-left: auto;
-    appearance: none; border: 0; background: none; padding: 6px 0;
+    place-content: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: 2px;
+    appearance: none; border: 0; background: none; padding: 0;
     cursor: pointer;
+    z-index: 1002;
   }
   .hdr__burger span {
-    display: block; width: 26px; height: 1.5px; background: var(--paper);
+    display: block; width: 24px; height: 1.5px; background: var(--paper);
     transition: transform .4s var(--ease-out);
   }
-  .hdr__burger[aria-expanded="true"] span:first-child { transform: translateY(3.25px) rotate(45deg); }
-  .hdr__burger[aria-expanded="true"] span:last-child  { transform: translateY(-3.25px) rotate(-45deg); }
+  .hdr__burger[aria-expanded="true"] span:first-child { transform: translateY(3.75px) rotate(45deg); }
+  .hdr__burger[aria-expanded="true"] span:last-child  { transform: translateY(-3.75px) rotate(-45deg); }
 
   .arrows { display: none; }
 }
 
+@media (max-width: 480px) {
+  .mark-word {
+    font-size: clamp(18px, 5.4vw, 22px);
+  }
+  .hdr__switch {
+    padding: 5px 10px;
+    gap: 5px;
+    font-size: 9.5px;
+    letter-spacing: .08em;
+  }
+  .hdr__switchIcon { display: none; }
+  .welcome {
+    font-size: clamp(8.5px, 2.55vw, 11.5px);
+    letter-spacing: .1em;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (max-width: 390px) {
+  .welcome__dots { display: none; }
+  .chip {
+    font-size: clamp(9px, 2.5vw, 10.5px);
+    letter-spacing: .07em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .welcome, .chip, .arrows i, .grid-dots i,
-  .hdr__mark, .hdr__div, .hdr__roles, .hdr__nav li, .hdr__meta {
+  .hdr__mark, .hdr__div, .hdr__roles, .hdr__nav li, .hdr__switch, .hdr__meta {
     transition-duration: .01ms !important;
     transition-delay: 0ms !important;
   }
+  .hdr__switchDot { animation: none; }
 }

@@ -15,10 +15,29 @@ export async function initFinale() {
   const front = document.getElementById('finMan');
   if (!section || !back || !front) return null;
 
+  const updatePortrait = () => {
+    section.classList.toggle('is-portrait',
+      window.innerWidth / window.innerHeight <= 0.85 || window.innerWidth <= 768);
+  };
+  updatePortrait();
+
+  // If the hidden legacy WebGL canvases are not rendered, skip creating 2 extra
+  // WebGL2 contexts to preserve mobile GPU context limits and battery life.
+  const hiddenCanvases =
+    getComputedStyle(back).display === 'none' &&
+    getComputedStyle(front).display === 'none';
+
+  if (hiddenCanvases) {
+    section.classList.add('is-caps', 'is-bar');
+    window.addEventListener('resize', updatePortrait, { passive: true });
+    return { fin: null, section };
+  }
+
   const glB = createGL(back);
   const glF = glB ? createGL(front, { alpha: true }) : null;
   if (!glB || !glF) {
     section.classList.add('is-fallback', 'is-set');
+    window.addEventListener('resize', updatePortrait, { passive: true });
     return null;
   }
 
@@ -67,10 +86,10 @@ export async function initFinale() {
 
   let resizeId;
   function place() {
-    fin.resize(window.innerWidth, window.innerHeight,
-      Math.min(window.devicePixelRatio || 1, 2));
-    section.classList.toggle('is-portrait',
-      window.innerWidth / window.innerHeight < 0.75);
+    const w = window.innerWidth;
+    fin.resize(w, window.innerHeight,
+      Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2));
+    updatePortrait();
   }
   place();
   window.addEventListener('resize', () => {

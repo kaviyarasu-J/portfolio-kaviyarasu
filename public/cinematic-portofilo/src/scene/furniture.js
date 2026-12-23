@@ -64,11 +64,14 @@ export class Furniture {
     s.setProperty('--chip-size', `${chip}px`);
     s.setProperty('--artist-x', `${L.artist.x}px`);
     s.setProperty('--artist-y', `${L.artist.y}px`);
-    // the LEGEND chip hangs off the right edge on a phone, so it is anchored by
-    // its own measured width rather than by a guessed percentage
-    const legendW = this.chipLegend.getBoundingClientRect().width || 0;
-    const lx = L.legend.alignRight ? L.legend.x - legendW : L.legend.x;
-    s.setProperty('--legend-x', `${lx}px`);
+    // Anchor LEGEND chip from the right edge in ALL orientations so it never
+    // clips off-screen at 1024px, 768px, or after fonts load
+    this.chipLegend.style.left = 'auto';
+    const sw = Math.max(0, window.innerWidth - (document.documentElement.clientWidth || window.innerWidth));
+    const rightMargin = L.legend.alignRight
+      ? Math.max(12, w - L.legend.x) + sw
+      : Math.max(14, Math.min(w * 0.025, 36)) + sw;
+    this.chipLegend.style.right = `${rightMargin}px`;
     s.setProperty('--legend-y', `${L.legend.y}px`);
     this.root.classList.toggle('is-portrait', !!portrait);
 
