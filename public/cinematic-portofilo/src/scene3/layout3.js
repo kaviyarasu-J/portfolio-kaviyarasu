@@ -115,18 +115,23 @@ export function fitScene(w, h) {
     // straight onto a tall screen the arc collapses into a 60px band and all
     // six cards land on top of each other. Instead the timeline stands UP: the
     // years become a vertical rail down the left, and one card at a time holds
-    // the stage beside it.
-    const railX = w * 0.155;
-    const top = h * 0.255;
-    const step = h * 0.088;
-    nodes = REF.nodes.map((_, i) => [railX + i * w * 0.006, top + i * step]);
-    const cw = Math.min(w * 0.62, 330);
+    // the stage cleanly to its right with guaranteed clearance.
+    const railX = Math.max(40, Math.min(92, w * 0.145));
+    const railTop = Math.max(h * 0.25, 168);
+    const railBottom = Math.min(h * 0.80, h - 120);
+    const step = Math.max(42, (railBottom - railTop) / Math.max(1, REF.nodes.length - 1));
+    nodes = REF.nodes.map((_, i) => [railX, railTop + i * step]);
+
+    const leftClear = railX + Math.max(36, Math.min(68, w * 0.115));
+    const cw = Math.max(196, Math.min(w - leftClear - 18, 380));
+    const cx = leftClear + cw * 0.5;
+    const cy = Math.max(railTop + 100, Math.min(h * 0.50, railBottom - 40));
     cards = REF.nodes.map((_, i) => ({
-      x: w * 0.60, y: h * 0.50, w: cw, i,
+      x: cx, y: cy, w: cw, i,
     }));
-    pivot = [w * 0.52, h * 0.075];
+    pivot = [w * 0.52, h * 0.09];
     floor = [w * 0.5, h * 0.965];
-    figure = { cx: w * 0.5, feet: h * 0.965, h: h * 0.30 };
+    figure = { cx: w * 0.5, feet: h * 0.965, h: h * 0.26 };
   } else {
     nodes = REF.nodes.map(P);
     cards = REF.cards.map(([fx, fy, fw], i) => {

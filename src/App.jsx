@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import profilePortrait from './assets/profile-portrait.png';
 import techVisualSheet from './assets/tech-visual-sheet.png';
@@ -12,6 +12,7 @@ import manifestoImg1 from './assets/manifesto-1.png';
 import manifestoImg2 from './assets/manifesto-2.png';
 import manifestoImg3 from './assets/manifesto-3.png';
 import manifestoImg4 from './assets/manifesto-4.png';
+import Navbar from './components/Navbar';
 import { certifications, education, experience, featuredProjects, profile, projects, skills } from './data/portfolio';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -100,18 +101,28 @@ const fallingTech = [
 ];
 
 function useLenis() {
+  const lenisRef = useRef(null);
+
   useEffect(() => {
-    const lenis = new Lenis({ duration: 1.15, smoothWheel: true, wheelMultiplier: 0.85 });
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    if (prefersReduced || isCoarse) return undefined;
+
+    const lenis = new Lenis({ duration: 1.1, smoothWheel: true, wheelMultiplier: 0.85 });
+    lenisRef.current = lenis;
     const update = (time) => lenis.raf(time * 1000);
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(update);
     gsap.ticker.lagSmoothing(0);
 
     return () => {
+      lenisRef.current = null;
       lenis.destroy();
       gsap.ticker.remove(update);
     };
   }, []);
+
+  return lenisRef;
 }
 
 function Cursor() {
@@ -119,10 +130,19 @@ function Cursor() {
   const dotRef = useRef(null);
 
   useEffect(() => {
+    if (
+      window.matchMedia('(pointer: coarse)').matches ||
+      window.matchMedia('(hover: none)').matches ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return undefined;
+    }
+
     let moveTimer = null;
     let currentLabel = '';
 
     const move = (event) => {
+      if (!ringRef.current || !dotRef.current) return;
       gsap.to(ringRef.current, { x: event.clientX, y: event.clientY, duration: 0.9, ease: 'elastic.out(1, 0.65)' });
       gsap.set(dotRef.current, { x: event.clientX, y: event.clientY });
 
@@ -130,16 +150,19 @@ function Cursor() {
         gsap.to(ringRef.current.querySelector('span'), { opacity: 0, duration: 0.15 });
         clearTimeout(moveTimer);
         moveTimer = setTimeout(() => {
-          gsap.to(ringRef.current.querySelector('span'), { opacity: 1, duration: 0.2 });
+          if (ringRef.current) {
+            gsap.to(ringRef.current.querySelector('span'), { opacity: 1, duration: 0.2 });
+          }
         }, 300);
       }
     };
 
     const enter = (event) => {
+      if (!ringRef.current) return;
       currentLabel = event.currentTarget.getAttribute('data-cursor');
       ringRef.current.querySelector('span').textContent = currentLabel || '';
       gsap.to(ringRef.current, { width: currentLabel ? 160 : 64, height: 42, borderRadius: 999, background: 'rgba(0,0,0,0.28)' });
-      
+
       if (currentLabel === 'Move mouse') {
         gsap.to(ringRef.current.querySelector('span'), { opacity: 1, duration: 0.2 });
       } else {
@@ -148,21 +171,24 @@ function Cursor() {
     };
 
     const leave = () => {
+      if (!ringRef.current) return;
       currentLabel = '';
       clearTimeout(moveTimer);
       gsap.to(ringRef.current, { width: 42, height: 42, background: 'transparent' });
       gsap.to(ringRef.current.querySelector('span'), { opacity: 0, duration: 0.2 });
     };
 
-    window.addEventListener('mousemove', move);
-    document.querySelectorAll('[data-cursor]').forEach((item) => {
+    window.addEventListener('mousemove', move, { passive: true });
+    const targets = document.querySelectorAll('[data-cursor]');
+    targets.forEach((item) => {
       item.addEventListener('mouseenter', enter);
       item.addEventListener('mouseleave', leave);
     });
 
     return () => {
+      clearTimeout(moveTimer);
       window.removeEventListener('mousemove', move);
-      document.querySelectorAll('[data-cursor]').forEach((item) => {
+      targets.forEach((item) => {
         item.removeEventListener('mouseenter', enter);
         item.removeEventListener('mouseleave', leave);
       });
@@ -171,10 +197,10 @@ function Cursor() {
 
   return (
     <>
-      <div ref={ringRef} className="cursor-ring">
+      <div ref={ringRef} className="cursor-ring" aria-hidden="true">
         <span />
       </div>
-      <div ref={dotRef} className="cursor-dot" />
+      <div ref={dotRef} className="cursor-dot" aria-hidden="true" />
     </>
   );
 }
@@ -195,7 +221,7 @@ function HeroFrame() {
 
   useEffect(() => {
     const element = portraitRef.current;
-    if (!element) return undefined;
+    if (!element || window.matchMedia('(pointer: coarse)').matches) return undefined;
 
     const move = (event) => {
       const rect = element.getBoundingClientRect();
@@ -249,7 +275,7 @@ function HeroFrame() {
             </div>
           </div>
 
-          <div className="hero-name" style={{ whiteSpace: 'nowrap' }}>
+          <div className="hero-name">
             <span className="hero-name-line" />
             <div>
               <p>Hi, my name is</p>
@@ -325,10 +351,9 @@ function HeroFrame() {
   );
 }
 
-function ParticleField({ active }) {
+function ParticleField({ active, count, isMobile }) {
   const points = useRef(null);
   const activeRef = useRef(active);
-  const count = 5200;
 
   const shapes = useMemo(() => {
     const sphere = [];
@@ -339,7 +364,7 @@ function ParticleField({ active }) {
     for (let i = 0; i < count; i += 1) {
       const angle = Math.random() * Math.PI * 2;
       const polar = Math.acos(2 * Math.random() - 1);
-      
+
       // 1. Double Sphere (Inner 70% radius, heavy density; Outer lower density)
       const isInner = i < count * 0.75; // 75% inner, 25% outer
       const baseRadius = isInner ? 2.0 : 2.85; // Inner ~70% of Outer
@@ -356,11 +381,11 @@ function ParticleField({ active }) {
       const finalDbY = isRing ? dbRingY + (Math.random() - 0.5) * 0.1 : dbY;
       card.push(dbRadius * Math.cos(dbAngle), finalDbY, dbRadius * Math.sin(dbAngle));
 
-      // 3. Wave (unchanged)
+      // 3. Wave
       const x = (i / count - 0.5) * 9;
       wave.push(x, Math.sin(x * 1.6) * 1.2, Math.cos(x * 1.6) * 1.2);
 
-      // 4. Diamond (unchanged)
+      // 4. Diamond
       const dx = 2 * Math.random() - 1;
       const dy = 2 * Math.random() - 1;
       const dz = 2 * Math.random() - 1;
@@ -369,7 +394,7 @@ function ParticleField({ active }) {
     }
 
     return [sphere, card, wave, diamond].map((shape) => new Float32Array(shape));
-  }, []);
+  }, [count]);
 
   const positions = useMemo(() => new Float32Array(shapes[0]), [shapes]);
 
@@ -378,6 +403,7 @@ function ParticleField({ active }) {
   }, [active]);
 
   useFrame((state) => {
+    if (!points.current) return;
     const target = shapes[activeRef.current] || shapes[0];
     const attr = points.current.geometry.attributes.position;
 
@@ -386,7 +412,7 @@ function ParticleField({ active }) {
     }
 
     attr.needsUpdate = true;
-    points.current.rotation.y += 0.002;
+    points.current.rotation.y += isMobile ? 0.0014 : 0.002;
     points.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.2) * 0.12;
   });
 
@@ -395,7 +421,13 @@ function ParticleField({ active }) {
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
       </bufferGeometry>
-      <pointsMaterial color={accent} size={0.026} transparent opacity={0.82} blending={THREE.AdditiveBlending} />
+      <pointsMaterial
+        color={accent}
+        size={isMobile ? 0.038 : 0.026}
+        transparent
+        opacity={isMobile ? 0.65 : 0.82}
+        blending={THREE.AdditiveBlending}
+      />
     </points>
   );
 }
@@ -423,10 +455,35 @@ function ImpactMetricsSection() {
 
 function ApartSection() {
   const [active, setActive] = useState(0);
+  const [inView, setInView] = useState(false);
   const rootRef = useRef(null);
 
+  // Sample device tier once on mount so the WebGL canvas is never torn down during scroll/resize
+  const perf = useMemo(() => {
+    if (typeof window === 'undefined') return { count: 5200, dpr: [1, 1.6], isMobile: false };
+    const w = window.innerWidth;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (w < 768) return { count: reduced ? 1400 : 2000, dpr: [1, 1.2], isMobile: true };
+    if (w < 1024) return { count: reduced ? 2000 : 3200, dpr: [1, 1.4], isMobile: false };
+    return { count: reduced ? 2800 : 5200, dpr: [1, 1.6], isMobile: false };
+  }, []);
+
   useEffect(() => {
-    const canvas = rootRef.current?.querySelector('.apart-canvas');
+    const root = rootRef.current;
+    if (!root) return undefined;
+
+    let observer;
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(
+        ([entry]) => setInView(entry.isIntersecting),
+        { rootMargin: '120px 0px 120px 0px', threshold: 0 },
+      );
+      observer.observe(root);
+    } else {
+      setInView(true);
+    }
+
+    const canvas = root.querySelector('.apart-canvas');
     const triggers = differentiators.map((_, index) =>
       ScrollTrigger.create({
         trigger: `.apart-panel-${index}`,
@@ -436,26 +493,35 @@ function ApartSection() {
         onEnterBack: () => setActive(index),
       }),
     );
-    const pinTrigger = ScrollTrigger.create({
-      trigger: '.apart-wrap',
-      start: 'top top',
-      end: 'bottom bottom',
-      onEnter: () => canvas?.classList.add('is-fixed'),
-      onEnterBack: () => {
-        canvas?.classList.remove('is-bottom');
-        canvas?.classList.add('is-fixed');
-      },
-      onLeave: () => {
-        canvas?.classList.remove('is-fixed');
-        canvas?.classList.add('is-bottom');
-      },
-      onLeaveBack: () => {
+
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 1024px)', () => {
+      const pinTrigger = ScrollTrigger.create({
+        trigger: '.apart-wrap',
+        start: 'top top',
+        end: 'bottom bottom',
+        onEnter: () => canvas?.classList.add('is-fixed'),
+        onEnterBack: () => {
+          canvas?.classList.remove('is-bottom');
+          canvas?.classList.add('is-fixed');
+        },
+        onLeave: () => {
+          canvas?.classList.remove('is-fixed');
+          canvas?.classList.add('is-bottom');
+        },
+        onLeaveBack: () => {
+          canvas?.classList.remove('is-fixed', 'is-bottom');
+        },
+      });
+      return () => {
         canvas?.classList.remove('is-fixed', 'is-bottom');
-      },
+        pinTrigger.kill();
+      };
     });
 
     return () => {
-      pinTrigger.kill();
+      observer?.disconnect();
+      mm.revert();
       triggers.forEach((trigger) => trigger.kill());
     };
   }, []);
@@ -466,10 +532,15 @@ function ApartSection() {
         <span>What</span> Sets Me Apart
       </h2>
       <div className="apart-wrap">
-        <div className="apart-canvas" data-cursor="Interactive">
-          <Canvas camera={{ position: [0, 0, 9], fov: 42 }} dpr={[1, 1.6]}>
+        <div className="apart-canvas" data-cursor="Interactive" aria-hidden="true">
+          <Canvas
+            frameloop={inView ? 'always' : 'demand'}
+            camera={{ position: [0, 0, 9], fov: 42 }}
+            dpr={perf.dpr}
+            gl={{ antialias: !perf.isMobile, powerPreference: 'high-performance' }}
+          >
             <ambientLight intensity={0.8} />
-            <ParticleField active={active} />
+            <ParticleField active={active} count={perf.count} isMobile={perf.isMobile} />
           </Canvas>
         </div>
         <div className="apart-copy">
@@ -564,7 +635,7 @@ function PremiumGlowCard({ children, className = "" }) {
   const cardRef = useRef(null);
 
   const handleMouseMove = (e) => {
-    if (!cardRef.current) return;
+    if (!cardRef.current || window.matchMedia('(pointer: coarse)').matches) return;
     const rect = cardRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -693,10 +764,10 @@ function ProjectsSection() {
   );
 }
 
-function Footer() {
+function Footer({ onTop }) {
   return (
     <>
-      <section className="footer-spacer">
+      <section className="footer-spacer" aria-hidden="true">
         <span />
       </section>
       <footer id="contact" className="big-footer">
@@ -710,9 +781,9 @@ function Footer() {
         <a href={`tel:${profile.phone}`} data-cursor="Call">
           Talk
         </a>
-        <div>
+        <div className="big-footer__meta">
           <span>Kaviyarasu J (C) 2026</span>
-          <nav>
+          <nav aria-label="Footer contact links">
             <a href={profile.linkedin} target="_blank" rel="noreferrer" data-cursor="Open LinkedIn">
               LinkedIn
             </a>
@@ -723,73 +794,120 @@ function Footer() {
               Phone
             </a>
           </nav>
+          <button type="button" onClick={onTop}>^ Back to top</button>
         </div>
-        <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>^ Back to top</button>
       </footer>
     </>
   );
 }
 
 export default function App() {
-  useLenis();
+  const lenisRef = useLenis();
+
+  const scrollToSection = useCallback(
+    (id) => {
+      if (id === 'top') {
+        if (lenisRef.current) lenisRef.current.scrollTo(0, { duration: 1.0 });
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const target = document.getElementById(id);
+      if (!target) return;
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(target, { offset: -72, duration: 1.0 });
+      } else {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    },
+    [lenisRef],
+  );
 
   useEffect(() => {
     const cleanupFns = [];
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isDesktop = () => window.innerWidth >= 1024;
+
+    const unlockScroll = () => {
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      document.documentElement.classList.add('hero-ready');
+      ScrollTrigger.refresh();
+    };
+
     const ctx = gsap.context(() => {
-      document.documentElement.style.overflow = 'hidden';
-      document.body.style.overflow = 'hidden';
+      const heroWrapper = document.getElementById('hero-wrapper');
 
-      const tl = gsap.timeline({ delay: 2.2, defaults: { ease: 'expo.inOut' } });
-      gsap.set('.hero-bg-word, .hero-logo, .hero-status, .hero-name, .hero-title-stack > div, .hero-cta, .hero-socials, .side-text', {
-        opacity: 0,
-      });
-      gsap.set('.hero-portrait', { opacity: 0, clipPath: 'inset(0% 50% 0% 50%)', scale: 1.18 });
-      gsap.set('.hero-name-line', { scaleY: 0 });
+      if (prefersReduced) {
+        gsap.set(['.loading-word', '.top-mark', '.desktop-note', '#loading-bar'], { opacity: 0, display: 'none' });
+        gsap.set('#hero-wrapper', { width: '100%', height: isDesktop() ? '100%' : 'auto', borderRadius: 0 });
+        gsap.set('.hero-bg-word', { opacity: 0.1, x: isDesktop() ? -110 : 0, xPercent: isDesktop() ? 0 : -50, yPercent: isDesktop() ? 0 : -50, scale: 1 });
+        gsap.set('.hero-portrait', { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', scale: 1 });
+        gsap.set('.hero-name-line', { scaleY: 1 });
+        gsap.set('.hero-logo, .hero-status, .hero-name, .hero-title-stack > div, .hero-subtitle-desc, .hero-cta, .hero-socials, .side-text', {
+          opacity: 1,
+          x: 0,
+          y: 0,
+        });
+        unlockScroll();
+      } else {
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
 
-      tl.to('#loading-bar', { width: '100%', duration: 0.65 })
-        .to(['.loading-word span', '.top-mark', '.desktop-note'], { yPercent: -130, opacity: 0, stagger: 0.012, duration: 0.4, ease: 'power2.out' })
-        .to('#hero-wrapper', {
-          width: '100%',
-          height: '100%',
-          borderRadius: 0,
-          duration: 0.45,
-          onComplete: () => {
-            document.documentElement.style.overflow = 'auto';
-            document.body.style.overflow = 'auto';
-          },
-        })
-        .to('.hero-bg-word', { opacity: 0.1, x: -110, scale: 1, duration: 2.1 }, '-=0.2')
-        .to('.hero-portrait', { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 1.6 }, '-=1.9')
-        .to('.hero-name-line', { scaleY: 1, duration: 1.1 }, '-=1.15')
-        .to('.hero-title-stack > div', { opacity: 1, x: 0, stagger: 0.13, duration: 1.2 }, '-=1')
-        .to(['.hero-name', '.hero-logo', '.hero-status', '.hero-cta'], { opacity: 1, y: 0, stagger: 0.09, duration: 0.9 }, '-=0.8')
-        .to(['.hero-socials', '.side-text'], { opacity: 1, duration: 0.8 }, '-=0.4');
+        // Safety net so scroll can never stay permanently locked
+        const safetyTimer = setTimeout(unlockScroll, 5000);
+        cleanupFns.push(() => clearTimeout(safetyTimer));
+
+        const isMobileInit = window.innerWidth < 1024;
+        const tl = gsap.timeline({
+          delay: isMobileInit ? 1.15 : 1.9,
+          defaults: { ease: 'expo.inOut' },
+        });
+        gsap.set('.hero-bg-word, .hero-logo, .hero-status, .hero-name, .hero-title-stack > div, .hero-subtitle-desc, .hero-cta, .hero-socials, .side-text', {
+          opacity: 0,
+        });
+        gsap.set('.hero-portrait', { opacity: 0, clipPath: 'inset(0% 50% 0% 50%)', scale: 1.14 });
+        gsap.set('.hero-name-line', { scaleY: 0 });
+
+        tl.to('#loading-bar', { width: '100%', duration: 0.55 })
+          .to(['.loading-word span', '.top-mark', '.desktop-note'], { yPercent: -130, opacity: 0, stagger: 0.01, duration: 0.35, ease: 'power2.out' })
+          .to('#hero-wrapper', {
+            width: '100%',
+            height: isMobileInit ? 'auto' : '100%',
+            borderRadius: 0,
+            duration: 0.45,
+            onComplete: () => {
+              clearTimeout(safetyTimer);
+              if (heroWrapper && window.innerWidth < 1024) {
+                heroWrapper.style.height = 'auto';
+                heroWrapper.style.minHeight = '100svh';
+              }
+              unlockScroll();
+            },
+          })
+          .to('.hero-bg-word', { opacity: 0.1, x: isMobileInit ? 0 : -110, xPercent: isMobileInit ? -50 : 0, yPercent: isMobileInit ? -50 : 0, scale: 1, duration: isMobileInit ? 1.2 : 2.0 }, '-=0.2')
+          .to('.hero-portrait', { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: isMobileInit ? 1.0 : 1.5 }, '-=1.6')
+          .to('.hero-name-line', { scaleY: 1, duration: 0.9 }, '-=1.0')
+          .to('.hero-title-stack > div', { opacity: 1, x: 0, stagger: 0.11, duration: 1.0 }, '-=0.9')
+          .to(['.hero-name', '.hero-logo', '.hero-status', '.hero-subtitle-desc', '.hero-cta'], { opacity: 1, y: 0, stagger: 0.07, duration: 0.8 }, '-=0.75')
+          .to(['.hero-socials', '.side-text'], { opacity: 1, duration: 0.7 }, '-=0.4');
+      }
 
       gsap.utils.toArray('.section-heading').forEach((heading) => {
+        if (prefersReduced) return;
         gsap.from(heading.children, {
           yPercent: 105,
           opacity: 0,
           stagger: 0.08,
-          duration: 0.8,
+          duration: 0.75,
           ease: 'back.out(1.4)',
-          scrollTrigger: { trigger: heading, start: 'top 78%' },
+          scrollTrigger: { trigger: heading, start: 'top 84%', once: true },
         });
-      });
-
-      gsap.from('.reality-section', {
-        scale: 0.22,
-        scrollTrigger: {
-          trigger: '.reality-section',
-          start: 'top 75%',
-          end: 'top 35%',
-          scrub: 1.5,
-        },
       });
 
       const reality = document.querySelector('.reality-section');
       let canSpawn = true;
       const spawnTechChip = (event) => {
-        if (!reality || window.innerWidth < 1030 || !canSpawn) return;
+        if (!reality || window.innerWidth < 1024 || prefersReduced || !canSpawn) return;
         canSpawn = false;
         const item = fallingTech[Math.floor(Math.random() * fallingTech.length)];
         const chip = document.createElement('span');
@@ -813,82 +931,134 @@ export default function App() {
       cleanupFns.push(() => reality?.removeEventListener('mousemove', spawnTechChip));
 
       const media = gsap.matchMedia();
-      media.add('(min-width: 1030px)', () => {
-        /*
-        const workDistance = () => document.querySelector('.work-scroller').scrollWidth - window.innerWidth + window.innerWidth * 0.2;
-        gsap.to('.work-scroller', {
-          x: () => -workDistance(),
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.work-section',
-            start: 'top top',
-            end: () => `+=${workDistance()}`,
-            pin: true,
-            scrub: 1,
-            invalidateOnRefresh: true,
-          },
-        });
-        */
 
-        const manifestoDistance = () => document.querySelector('.manifesto-slider').scrollWidth - window.innerWidth + window.innerWidth * 0.2;
-        const manifestoTween = gsap.to('.manifesto-slider', {
-          x: () => -manifestoDistance(),
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.manifesto-section',
-            start: 'top top',
-            end: () => `+=${manifestoDistance()}`,
-            pin: true,
-            scrub: 1,
-            invalidateOnRefresh: true,
-          },
-        });
+      // Desktop (>= 1024px): preserve dramatic scale, horizontal manifesto pin, and width reveal
+      media.add('(min-width: 1024px)', () => {
+        if (heroWrapper && document.documentElement.classList.contains('hero-ready')) {
+          heroWrapper.style.height = '100%';
+          heroWrapper.style.minHeight = '';
+        }
 
-        // Add dynamic animation to each card as it enters during horizontal scroll
-        gsap.utils.toArray('.manifesto-slide').forEach((slide) => {
-          gsap.from(slide, {
-            opacity: 0,
-            y: 80,
-            scale: 0.85,
-            rotateZ: 6,
-            duration: 1.2,
-            ease: 'back.out(1.4)',
+        if (!prefersReduced) {
+          gsap.from('.reality-section', {
+            scale: 0.22,
             scrollTrigger: {
-              trigger: slide,
-              containerAnimation: manifestoTween,
-              start: 'left 95%',
-              toggleActions: 'play none none reverse',
+              trigger: '.reality-section',
+              start: 'top 75%',
+              end: 'top 35%',
+              scrub: 1.5,
             },
           });
-        });
+
+          const manifestoSlider = document.querySelector('.manifesto-slider');
+          if (manifestoSlider) {
+            const manifestoDistance = () => Math.max(0, manifestoSlider.scrollWidth - window.innerWidth + window.innerWidth * 0.2);
+            const manifestoTween = gsap.to('.manifesto-slider', {
+              x: () => -manifestoDistance(),
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '.manifesto-section',
+                start: 'top top',
+                end: () => `+=${manifestoDistance()}`,
+                pin: true,
+                scrub: 1,
+                invalidateOnRefresh: true,
+              },
+            });
+
+            gsap.utils.toArray('.manifesto-slide').forEach((slide) => {
+              gsap.from(slide, {
+                opacity: 0,
+                y: 80,
+                scale: 0.85,
+                rotateZ: 6,
+                duration: 1.2,
+                ease: 'back.out(1.4)',
+                scrollTrigger: {
+                  trigger: slide,
+                  containerAnimation: manifestoTween,
+                  start: 'left 95%',
+                  toggleActions: 'play none none reverse',
+                },
+              });
+            });
+          }
+
+          gsap.from('.manifesto-image', {
+            width: 0,
+            stagger: 0.1,
+            duration: 1.3,
+            ease: 'expo.inOut',
+            scrollTrigger: { trigger: '.manifesto-section', start: 'top 45%', once: true },
+          });
+        }
       });
 
-      gsap.from('.manifesto-image', {
-        width: 0,
-        stagger: 0.1,
-        duration: 1.3,
-        ease: 'expo.inOut',
-        scrollTrigger: { trigger: '.manifesto-section', start: 'top 45%' },
+      // Tablet & Mobile (< 1024px): clean vertical flow, subtle reveals, no horizontal pin or width:0 trap
+      media.add('(max-width: 1023px)', () => {
+        if (heroWrapper && document.documentElement.classList.contains('hero-ready')) {
+          heroWrapper.style.height = 'auto';
+          heroWrapper.style.minHeight = '100svh';
+        }
+
+        if (!prefersReduced) {
+          gsap.from('.reality-section', {
+            scale: 0.9,
+            opacity: 0.5,
+            scrollTrigger: {
+              trigger: '.reality-section',
+              start: 'top 85%',
+              end: 'top 40%',
+              scrub: 1,
+            },
+          });
+
+          gsap.utils.toArray('.manifesto-slide').forEach((slide) => {
+            gsap.from(slide, {
+              y: 28,
+              opacity: 0,
+              duration: 0.7,
+              ease: 'power2.out',
+              scrollTrigger: { trigger: slide, start: 'top 88%', once: true },
+            });
+          });
+        }
       });
 
       gsap.to('.footer-spacer span', {
         height: '100%',
         ease: 'none',
-        scrollTrigger: { trigger: '.footer-spacer', start: 'top center', end: 'bottom center', scrub: 1.6 },
+        scrollTrigger: { trigger: '.footer-spacer', start: 'top 80%', end: 'bottom 55%', scrub: 1.2 },
       });
 
-      gsap.from('.big-footer > a', {
-        yPercent: 110,
-        skewY: 7,
-        stagger: 0.1,
-        duration: 1,
-        ease: 'power4.out',
-        scrollTrigger: { trigger: '.big-footer', start: 'top 45%' },
-      });
+      if (!prefersReduced) {
+        gsap.from('.big-footer > a', {
+          yPercent: 80,
+          skewY: 5,
+          stagger: 0.1,
+          duration: 0.9,
+          ease: 'power4.out',
+          scrollTrigger: { trigger: '.big-footer', start: 'top 70%', once: true },
+        });
+      }
     });
 
+    const onResizeRefresh = (() => {
+      let timer;
+      return () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => ScrollTrigger.refresh(), 180);
+      };
+    })();
+    window.addEventListener('resize', onResizeRefresh, { passive: true });
+    window.addEventListener('orientationchange', onResizeRefresh, { passive: true });
+
     return () => {
+      window.removeEventListener('resize', onResizeRefresh);
+      window.removeEventListener('orientationchange', onResizeRefresh);
       cleanupFns.forEach((cleanup) => cleanup());
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
       ctx.revert();
     };
   }, []);
@@ -896,18 +1066,7 @@ export default function App() {
   return (
     <>
       <Cursor />
-      <a
-        href="/cinematic-portofilo/index.html"
-        className="cinematic-switch-banner"
-        data-cursor="Cinematic"
-        title="Experience Cinematic WebGL Portfolio"
-      >
-        <span className="switch-glow-ring" />
-        <span className="switch-dot-pulse" />
-        <span className="switch-badge">3D FILM</span>
-        <span className="switch-title">Cinematic Experience</span>
-        <ArrowUpRight size={15} className="switch-arrow" />
-      </a>
+      <Navbar onNavigate={scrollToSection} />
       <main className="replica-site">
         <LoaderHero />
         <ImpactMetricsSection />
@@ -917,7 +1076,7 @@ export default function App() {
         <ExperienceSection />
         <SkillsSection />
         <ProjectsSection />
-        <Footer />
+        <Footer onTop={() => scrollToSection('top')} />
       </main>
     </>
   );

@@ -1,70 +1,182 @@
-import { Mail, Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowUpRight, Mail, Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { profile } from '../data/portfolio';
 
-const links = ['about', 'projects', 'skills', 'experience', 'contact'];
+const navLinks = [
+  { id: 'about', label: 'About' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'contact', label: 'Contact' },
+];
 
-export default function Navbar() {
+export default function Navbar({ onNavigate }) {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [activeId, setActiveId] = useState('');
+  const toggleRef = useRef(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 40);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const sections = navLinks
+      .map((l) => document.getElementById(l.id))
+      .filter(Boolean);
+    if (!sections.length || !('IntersectionObserver' in window)) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActiveId(entry.target.id);
+        });
+      },
+      { rootMargin: '-35% 0px -55% 0px', threshold: 0 },
+    );
+
+    sections.forEach((sec) => observer.observe(sec));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   const goTo = (id) => {
     setOpen(false);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    if (onNavigate) {
+      onNavigate(id);
+    } else if (id === 'top') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   return (
-    <header className="fixed left-0 right-0 top-0 z-50 px-5 py-4 md:px-8">
-      <nav className="mx-auto flex max-w-7xl items-center justify-between rounded-full border border-white/10 bg-ink/55 px-4 py-3 text-sm text-white/75 shadow-glow backdrop-blur-xl">
-        <button onClick={() => goTo('home')} className="font-display text-base font-semibold text-white">
-          KJ<span className="text-cyan">.</span>
+    <header className={`site-nav${scrolled ? ' is-scrolled' : ''}${open ? ' is-open' : ''}`}>
+      <div className="site-nav__inner">
+        <button
+          type="button"
+          className="site-nav__brand"
+          onClick={() => goTo('top')}
+          aria-label="Kaviyarasu J — Back to top"
+          data-cursor="Top"
+        >
+          KJ<span>.</span>
         </button>
 
-        <div className="hidden items-center gap-7 md:flex">
-          {links.map((link) => (
-            <button key={link} onClick={() => goTo(link)} className="nav-link capitalize">
-              {link}
-            </button>
+        <nav className="site-nav__links" aria-label="Primary navigation">
+          {navLinks.map((link) => (
+            <a
+              key={link.id}
+              href={`#${link.id}`}
+              className={activeId === link.id ? 'is-active' : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                goTo(link.id);
+              }}
+              data-cursor={link.label}
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="site-nav__actions">
+          <a
+            href="/cinematic-portofilo/index.html"
+            className="cinematic-switch-banner"
+            data-cursor="Cinematic"
+            title="Experience Cinematic WebGL Portfolio"
+          >
+            <span className="switch-glow-ring" />
+            <span className="switch-dot-pulse" />
+            <span className="switch-badge">3D FILM</span>
+            <span className="switch-title">Cinematic<span className="switch-word-extra"> Experience</span></span>
+            <ArrowUpRight size={14} className="switch-arrow" />
+          </a>
+
+          <button
+            ref={toggleRef}
+            type="button"
+            className="site-nav__toggle"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="classic-mobile-menu"
+            aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            {open ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
+      </div>
+
+      <nav
+        id="classic-mobile-menu"
+        className={`site-nav__drawer${open ? ' is-open' : ''}`}
+        aria-label="Mobile navigation"
+        aria-hidden={!open}
+      >
+        <div className="site-nav__drawer-links">
+          {navLinks.map((link, idx) => (
+            <a
+              key={link.id}
+              href={`#${link.id}`}
+              tabIndex={open ? 0 : -1}
+              className={activeId === link.id ? 'is-active' : undefined}
+              style={{ transitionDelay: open ? `${idx * 45}ms` : '0ms' }}
+              onClick={(e) => {
+                e.preventDefault();
+                goTo(link.id);
+              }}
+            >
+              <span>0{idx + 1}</span>
+              {link.label}
+            </a>
           ))}
         </div>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="site-nav__drawer-footer">
           <a
-            href="/cinematic-portofilo/index.html"
-            className="flex items-center gap-2 rounded-full border border-red-500/40 bg-red-950/40 px-3.5 py-1.5 text-xs font-semibold text-red-200 transition-all hover:border-red-400 hover:bg-red-900/50 hover:text-white hover:shadow-[0_0_20px_rgba(239,68,68,0.4)]"
+            href={`mailto:${profile.email}`}
+            tabIndex={open ? 0 : -1}
+            className="site-nav__drawer-cta"
+            onClick={() => setOpen(false)}
           >
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500"></span>
-            </span>
-            <span>🎬 Cinematic Mode</span>
-          </a>
-
-          <a href={`mailto:${profile.email}`} className="flex items-center gap-2 rounded-full bg-white px-4 py-2 font-semibold text-ink">
             <Mail size={16} />
-            Contact
+            <span>Email me</span>
           </a>
-        </div>
-
-        <button className="md:hidden" onClick={() => setOpen((value) => !value)} aria-label="Toggle menu">
-          {open ? <X size={22} /> : <Menu size={22} />}
-        </button>
-      </nav>
-
-      {open && (
-        <div className="mx-auto mt-3 grid max-w-7xl gap-2 rounded-3xl border border-white/10 bg-ink/90 p-4 text-white/80 backdrop-blur-xl md:hidden">
-          {links.map((link) => (
-            <button key={link} onClick={() => goTo(link)} className="rounded-2xl px-3 py-3 text-left capitalize hover:bg-white/10">
-              {link}
-            </button>
-          ))}
           <a
             href="/cinematic-portofilo/index.html"
-            className="flex items-center gap-2 rounded-2xl bg-red-950/60 border border-red-500/40 px-3 py-3 text-left font-semibold text-red-200 hover:bg-red-900/70"
+            tabIndex={open ? 0 : -1}
+            className="site-nav__drawer-cinematic"
+            onClick={() => setOpen(false)}
           >
-            🎬 Switch to Cinematic Portfolio
+            <span className="switch-dot-pulse" />
+            <span>Switch to Cinematic Portfolio</span>
+            <ArrowUpRight size={15} />
           </a>
         </div>
-      )}
+      </nav>
     </header>
   );
 }

@@ -96,7 +96,8 @@
 /* hover: toward the camera, a touch brighter, its glow deepened — and the
    rest of the room eases back a breath so the depth reads */
 .g-card:hover .g-card__in,
-.g-card:focus-visible .g-card__in {
+.g-card:focus-visible .g-card__in,
+.g-card:active .g-card__in {
   transform: translateZ(30px) scale(1.022);
   filter: brightness(1.15) contrast(1.08) drop-shadow(0 10px 34px var(--tint, rgba(255, 140, 60, 0.4)));
 }
@@ -550,26 +551,107 @@
   to   { translate: 0 -5px; rotate: 0deg; }
 }
 
+@media (max-width: 1180px) and (min-width: 961px) {
+  .s5__stage {
+    padding: calc(var(--hdr-h) + 16px) clamp(18px, 3vw, 36px) calc(84px + env(safe-area-inset-bottom));
+    gap: 20px;
+  }
+  .s5__panel {
+    width: clamp(300px, 44vw, 440px);
+  }
+}
+
 @media (max-width: 960px) {
   .s5__stage {
     flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
     overflow-y: auto;
-    max-height: 86vh;
-    padding: 16px;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    max-height: 100svh;
+    padding: calc(var(--hdr-h) + env(safe-area-inset-top) + 14px) clamp(14px, 4vw, 28px) calc(28px + env(safe-area-inset-bottom));
     gap: 12px;
   }
   .s5__panel {
     width: 100%;
-    max-width: none;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 16px 16px;
+    animation: none;
+  }
+  .s5__badge {
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    flex-wrap: wrap;
+  }
+  .s5__name {
+    font-size: clamp(22px, 6.2vw, 30px);
+  }
+  .s5__role {
+    font-size: clamp(10px, 2.8vw, 12px);
+    letter-spacing: 0.14em;
+  }
+  .s5__desc,
+  .s5__mList,
+  .s5__mSummary {
+    font-size: clamp(11.5px, 3vw, 13px);
+    line-height: 1.5;
+  }
+  .s5__mRole {
+    font-size: clamp(11.5px, 3vw, 13px);
+  }
+  .s5__mYear,
+  .s5__mCompany,
+  .s5__jTitle,
+  .s5__panelEyebrow {
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+  }
+  .s5__panelTitle {
+    font-size: clamp(15px, 4vw, 18px);
+  }
+  .s5__grpName {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  .s5__tag {
+    font-size: 10px;
+    padding: 3px 8px;
   }
   .s5__dock {
     position: relative;
     bottom: auto;
-    margin: 10px auto 0;
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
     flex-direction: column;
-    border-radius: 14px;
-    gap: 6px;
-    padding: 10px 14px;
+    align-items: flex-start;
+    border-radius: 16px;
+    gap: 10px;
+    padding: 12px 16px;
+    animation: none;
+  }
+  .s5__dockTxt strong,
+  .s5__dockTxt small {
+    white-space: normal;
+  }
+  .s5__dockTxt strong {
+    font-size: 11px;
+  }
+  .s5__dockTxt small {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .s5__grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .s5__mTime {
+    flex-direction: column;
+    gap: 2px;
   }
 }
 
@@ -611,11 +693,11 @@
 .gallery.is-labels .g-label { opacity: 1; transform: none; }
 
 .g-label--projects {
-  top: clamp(18px, 3.8vh, 40px);
-  left: clamp(20px, 3vw, 52px);
+  top: calc(var(--hdr-h) + env(safe-area-inset-top) + clamp(10px, 2vh, 22px));
+  left: clamp(16px, 3vw, 52px);
   font-size: clamp(10px, 0.92vw, 15px);
   font-weight: 500;
-  letter-spacing: 0.52em;
+  letter-spacing: 0.48em;
   color: #d8b183;
 }
 .g-label--projects::after,
@@ -631,22 +713,26 @@
   opacity: 0.55;
 }
 .g-label--ideas {
-  top: clamp(90px, 15.5vh, 150px);
-  left: clamp(20px, 3vw, 52px);
+  top: calc(var(--hdr-h) + env(safe-area-inset-top) + clamp(54px, 9.5vh, 96px));
+  left: clamp(16px, 3vw, 52px);
 }
 .g-label--ideas b { font-weight: 500; color: rgba(232, 226, 220, 0.82); }
 .g-label--scroll {
-  top: clamp(18px, 4vh, 42px);
-  right: clamp(20px, 3vw, 52px);
+  top: calc(var(--hdr-h) + env(safe-area-inset-top) + clamp(10px, 2vh, 22px));
+  right: clamp(16px, 3vw, 52px);
+  text-align: right;
 }
+.g-label--scroll::after { margin-left: auto; }
 .g-label--real {
-  bottom: clamp(20px, 6vh, 60px);
-  left: clamp(20px, 3vw, 52px);
+  bottom: calc(clamp(16px, 4.5vh, 52px) + env(safe-area-inset-bottom));
+  left: clamp(16px, 3vw, 52px);
 }
 .g-label--tomorrow {
-  bottom: clamp(20px, 6vh, 60px);
-  right: clamp(20px, 3vw, 52px);
+  bottom: calc(clamp(16px, 4.5vh, 52px) + env(safe-area-inset-bottom));
+  right: clamp(16px, 3vw, 52px);
+  text-align: right;
 }
+.g-label--tomorrow::after { margin-left: auto; }
 
 /* the red index over the hero screen — placed by boot4 from frame coords */
 .g-label--num {
@@ -662,9 +748,20 @@
    of the deck sits this orientation out. Captions tighten into two rows.
    -------------------------------------------------------------------------- */
 
-.gallery.is-portrait .g-label--ideas { top: clamp(64px, 9vh, 110px); }
+.gallery.is-portrait .g-label {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  line-height: 1.65;
+}
+.gallery.is-portrait .g-label--projects {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+}
+.gallery.is-portrait .g-label--ideas { display: none; }
 .gallery.is-portrait .g-label--real,
-.gallery.is-portrait .g-label--tomorrow { bottom: clamp(14px, 3vh, 30px); }
+.gallery.is-portrait .g-label--tomorrow {
+  bottom: calc(14px + env(safe-area-inset-bottom));
+}
 .gallery.is-portrait .g-label--num { display: none; }
 
 /* --------------------------------------------------------------------------

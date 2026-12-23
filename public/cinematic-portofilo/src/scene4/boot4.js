@@ -72,11 +72,11 @@ export async function initGallery() {
   // ---- placement -----------------------------------------------------------
   let portrait = false;
   function place() {
-    const w = window.innerWidth;
+    const w = document.documentElement.clientWidth || window.innerWidth;
     const h = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2);
     const f = gallery.resize(w, h, dpr);
-    portrait = w / h < 0.75;
+    portrait = w / h <= 0.85;
     section.classList.toggle('is-portrait', portrait);
 
     for (let i = 0; i < cards.length; i++) {
@@ -270,19 +270,21 @@ export async function initGallery() {
         const dockP = easePiece(assembleProgress, 0.18, 0.90);
 
         // Left Panel (Identity & Journey): 100% visible once assembled
+        const flyX = portrait ? 48 : 240;
+        const flyZ = portrait ? 40 : 160;
         if (pLeft) {
           if (leftP >= 0.99) {
             pLeft.style.transform = '';
             pLeft.style.opacity = '1';
             pLeft.style.filter = '';
           } else {
-            const tx = (1 - leftP) * -240;
-            const ty = (1 - leftP) * 30;
-            const tz = (1 - leftP) * 160;
-            const rot = (1 - leftP) * -8;
+            const tx = (1 - leftP) * -flyX;
+            const ty = (1 - leftP) * 24;
+            const tz = (1 - leftP) * flyZ;
+            const rot = (1 - leftP) * (portrait ? -2 : -8);
             pLeft.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, ${tz.toFixed(1)}px) rotateY(${(-rot).toFixed(1)}deg) rotateZ(${rot.toFixed(1)}deg)`;
             pLeft.style.opacity = leftP.toFixed(3);
-            pLeft.style.filter = `blur(${((1 - leftP) * 10).toFixed(1)}px)`;
+            pLeft.style.filter = `blur(${((1 - leftP) * (portrait ? 5 : 10)).toFixed(1)}px)`;
           }
         }
 
@@ -293,13 +295,13 @@ export async function initGallery() {
             pRight.style.opacity = '1';
             pRight.style.filter = '';
           } else {
-            const tx = (1 - rightP) * 240;
-            const ty = (1 - rightP) * -30;
-            const tz = (1 - rightP) * 160;
-            const rot = (1 - rightP) * 8;
+            const tx = (1 - rightP) * flyX;
+            const ty = (1 - rightP) * -24;
+            const tz = (1 - rightP) * flyZ;
+            const rot = (1 - rightP) * (portrait ? 2 : 8);
             pRight.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, ${tz.toFixed(1)}px) rotateY(${(-rot).toFixed(1)}deg) rotateZ(${rot.toFixed(1)}deg)`;
             pRight.style.opacity = rightP.toFixed(3);
-            pRight.style.filter = `blur(${((1 - rightP) * 10).toFixed(1)}px)`;
+            pRight.style.filter = `blur(${((1 - rightP) * (portrait ? 5 : 10)).toFixed(1)}px)`;
           }
         }
 
